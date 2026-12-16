@@ -1,0 +1,62 @@
+AXTROBOT   /   Windows x64   /   1v1
+
+This copy plays with a fixed champion. The launcher shows its training step.
+It includes Python, the bot's playing code and its model. It cannot train or
+download newer champions. Keep the folder and ZIP on your PC if you want to
+keep the model private.
+
+GET READY ON THE PC RUNNING THE BOT
+
+1. Extract the entire ZIP to a short path, for example C:\Games\AxtroBot.
+2. Install Rocket League through Epic or Steam. Install RLBot v5 and open
+   it once to complete setup. Use the Windows installer here
+   https://github.com/RLBot/launcher/releases/latest
+3. Use offline or LAN play. Normal online invites cannot load a custom bot.
+   For the offline mod setting, see Rocket League's guidance
+   https://www.rocketleague.com/news/easy-anti-cheat-comes-to-rocket-league-on-pc-today/
+
+HOST A FRIEND FROM YOUR PC
+
+You host, your friend takes Blue, AxtroBot takes Orange, and you spectate.
+Your friend needs their own copy of Rocket League. Only you need this ZIP
+and RLBot. You cannot bring the bot to a match hosted by your friend.
+
+Follow Option 2 for the setup links and the current LAN instructions
+https://wiki.rlbot.org/v5/miscellaneous/lan-setup/#option-2-lan-private-match
+
+1. Both players run BakkesMod with Rocket Plugin in offline mode. If you
+   are in different homes, create a private Radmin VPN network and have
+   your friend join that network. Share the network details privately.
+2. Host only. Launch Rocket League through RLBot v5 by starting a match.
+   Leave the match for the main menu. Keep Rocket League open.
+3. Host only. Press Home for Rocket Plugin and host a LAN match. Pick a
+   standard Soccar arena and no built-in bots. Allow spare team slots to
+   keep the bot from disappearing after demolitions. Choose Spectate.
+4. Friend only. In Radmin, right-click the host and copy their IPv4 address.
+   In Rocket League, press Home and go to Multiplayer > Join a local game.
+   Paste the host's address, leave the default port at 7777 and click Join.
+   Pick Blue. On the same home network use the host's local IPv4 address.
+5. Host only. Once your friend is in, run Play AxtroBot.bat and select 3.
+   Confirm with Y. Leave the window open and check for AxtroBot on Orange.
+   Options 1 and 2 start fresh matches and are for local play only.
+
+If option 3 has trouble, use the official RLBot GUI method in the same LAN
+game. Load app\bot.toml and set Extra > Existing Match Behaviour to Continue
+And Spawn. Put only AxtroBot on Orange, leave Blue empty in the GUI and click
+Start Match. Your friend joins their team inside Rocket League.
+
+ONE PERSON PLAYING LOCALLY
+
+Close Rocket League. Double-click Play AxtroBot.bat, choose 1 for Epic Games
+or 2 for Steam and leave the window open. The local human plays on Blue.
+
+If you give your friend this ZIP for local play, they get a copy of the
+model. They do not need your training setup or a training GPU. Aim for a
+steady 120 FPS if possible. Close demanding programs if frames drop.
+
+CHECKS
+
+You can run "Play AxtroBot.bat" --check from a command prompt in this folder.
+This tests the model, a simulated kickoff and the match settings. It does
+not start the game or test the network. For a real match, verify that the
+bot appears on Orange and drives at kickoff.

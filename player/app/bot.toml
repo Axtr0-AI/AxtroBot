@@ -1,0 +1,11 @@
+[settings]
+name = "AxtroBot"
+loadout_file = "loadout.toml"
+run_command = "..\\runtime\\python.exe -B bot.py"
+agent_id = "homegrown/rl-bot"
+
+[details]
+description = "A 1v1 bot trained from scratch with reinforcement learning (RLGym + PPO)."
+fun_fact = "Everything it knows, it learned by playing itself."
+language = "Python"
+tags = ["1v1"]

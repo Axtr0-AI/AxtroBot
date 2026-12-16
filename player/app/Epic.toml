@@ -1,0 +1,21 @@
+# You (blue) against your bot (orange).
+
+[rlbot]
+launcher = "Epic"
+
+[match]
+game_mode = "Soccar"
+game_map_upk = "Stadium_P"
+existing_match_behavior = "Restart"
+
+[mutators]
+match_length = "FiveMinutes"
+
+[[cars]]
+team = 0
+type = "human"
+
+[[cars]]
+team = 1
+type = "rlbot"
+config_file = "bot.toml"

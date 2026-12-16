@@ -1,0 +1,119 @@
+"""AxtroBot champion for RLBot v5 offline and LAN games."""
+import os
+from types import SimpleNamespace
+os.environ["OPENBLAS_NUM_THREADS"] = "1"
+os.environ["OMP_NUM_THREADS"] = "1"
+
+import numpy as np  # noqa: E402
+from rlbot.flat import ControllerState, GamePacket, MatchPhase  # noqa: E402
+from rlbot.managers import Bot  # noqa: E402
+from rlgym.rocket_league import common_values as cv  # noqa: E402
+from rlgym.rocket_league.action_parsers import LookupTableAction  # noqa: E402
+from rlgym_compat import GameState  # noqa: E402
+
+import config  # noqa: E402
+from env import build_obs_builder  # noqa: E402
+from policy import Brain  # noqa: E402
+
+AGENT_ID = "homegrown/rl-bot"  # must match agent_id in bot.toml
+
+
+class TrainedBot(Bot):
+    def initialize(self):
+        self.brain = Brain()
+        self.brain.load_best()
+        self.logger.info("Loaded AxtroBot at %s steps", f"{self.brain.steps:,}")
+
+        self.action_table = LookupTableAction.make_lookup_table()
+        self.obs_builder = build_obs_builder()
+        self.game_state = GameState.create_compat_game_state(self.field_info, self.match_config)
+        self.controller = ControllerState()
+        self.last_decision_frame = None
+        self.last_frame = None
+        self.air_time = {}
+
+        # Boost pads: the game lists them in a different order than training did,
+        # and counts time since pickup where training counted time until respawn.
+        known = np.array(cv.BOOST_LOCATIONS)[:, :2]
+        self.pad_index, self.pad_recharge = [], []
+        for pad in self.field_info.boost_pads:
+            xy = np.array([pad.location.x, pad.location.y])
+            self.pad_index.append(int(np.argmin(np.linalg.norm(known - xy, axis=1))))
+            self.pad_recharge.append(float(cv.BIG_PAD_RECHARGE_SECONDS if pad.is_full_boost
+                                           else cv.SMALL_PAD_RECHARGE_SECONDS))
+
+    def get_output(self, packet: GamePacket) -> ControllerState:
+        self.game_state.update(packet)
+        self._track(packet)
+        playing = packet.match_info.match_phase in (MatchPhase.Active, MatchPhase.Kickoff)
+        if not self.brain.loaded or not playing or len(packet.balls) == 0:
+            self.last_decision_frame = None
+            return ControllerState()
+
+        # Choose new buttons every TICK_SKIP frames, hold them in between (same rhythm as training).
+        frame = packet.match_info.frame_num
+        if self.last_decision_frame is None or not 0 <= frame - self.last_decision_frame < config.TICK_SKIP:
+            self.last_decision_frame = frame
+            self._decide(packet)
+        return self.controller
+
+    def _track(self, packet: GamePacket):
+        """Every frame, patch two details so the game looks exactly like the training simulator.
+
+        1. "Time since the jump ended": the simulator always knows it; the game only reports
+           it while a flip is still available, so we run our own clock.
+        2. "Is boosting": holding the boost button with an empty tank is not boosting.
+        """
+        frame = packet.match_info.frame_num
+        elapsed = 0 if self.last_frame is None else max(frame - self.last_frame, 0)
+        self.last_frame = frame
+        for player_id, car in self.game_state.cars.items():
+            if car.boost_amount <= 0:
+                car.boost_active_time = 0.0
+            if car.on_ground or not car.has_jumped or car.is_jumping:
+                self.air_time[player_id] = 0.0
+            else:
+                self.air_time[player_id] = min(self.air_time.get(player_id, 0.0) + elapsed / 120.0,
+                                               cv.DOUBLEJUMP_MAX_DELAY)
+
+    def _build_obs(self, packet: GamePacket):
+        """What the bot sees right now, laid out exactly like the training observations."""
+        me = self.game_state.cars.get(self.player_id)
+        if me is None:
+            return None
+        self._fix_boost_pad_timers(packet)
+        for player_id, car in self.game_state.cars.items():
+            car.air_time_since_jump = self.air_time.get(player_id, 0.0)
+        return self.obs_builder.build_obs([self.player_id], self._one_v_one_view(me), {})[self.player_id]
+
+    def _decide(self, packet: GamePacket):
+        obs = self._build_obs(packet)
+        if obs is None:
+            return
+        action = self.action_table[int(self.brain.act(obs)[0])]
+        self.controller = ControllerState(
+            throttle=float(action[0]), steer=float(action[1]), pitch=float(action[2]), yaw=float(action[3]),
+            roll=float(action[4]), jump=bool(action[5] > 0), boost=bool(action[6] > 0),
+            handbrake=bool(action[7] > 0),
+        )
+
+    def _fix_boost_pad_timers(self, packet: GamePacket):
+        timers = self.game_state.boost_pad_timers
+        for i, pad in enumerate(packet.boost_pads):
+            timers[self.pad_index[i]] = 0.0 if pad.is_active else max(self.pad_recharge[i] - pad.timer, 0.0)
+
+    def _one_v_one_view(self, me):
+        """The bot trained 1v1, so show it only itself and the nearest opponent."""
+        state = self.game_state
+        cars = {self.player_id: me}
+        opponents = [car for car in state.cars.values() if car.team_num != me.team_num]
+        if opponents:
+            cars["opponent"] = min(
+                opponents, key=lambda car: float(np.linalg.norm(car.physics.position - me.physics.position)))
+        return SimpleNamespace(cars=cars, ball=state.ball, inverted_ball=state.inverted_ball,
+                               boost_pad_timers=state.boost_pad_timers,
+                               inverted_boost_pad_timers=state.inverted_boost_pad_timers)
+
+
+if __name__ == "__main__":
+    TrainedBot(AGENT_ID).run(wants_match_communications=False, wants_ball_predictions=False)
