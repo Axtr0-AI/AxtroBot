@@ -1,4 +1,1 @@
 __pycache__/
-# The bundled Python and the trained model ship in the release zip
-runtime/
-*.npz
