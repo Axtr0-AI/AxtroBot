@@ -9,7 +9,7 @@ Two parts of the zip are not stored here:
   installed
 - `app/AxtroBot.npz` - the trained model
 
-To play, download the zip from the
+To play, download `AxtroBot-Windows.zip` from the top of this repository or from the
 [Releases page](https://github.com/Axtr0-AI/AxtroBot/releases) instead of this folder.
 
 | File | What it does |

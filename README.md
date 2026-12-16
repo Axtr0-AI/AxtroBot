@@ -8,14 +8,13 @@ It cannot be used in online matches.
 
 ## Download and play
 
-**[Download AxtroBot-Windows.zip](https://github.com/Axtr0-AI/AxtroBot/releases/latest/download/AxtroBot-Windows.zip)** (about 33 MB)
+**[Download AxtroBot-Windows.zip](https://github.com/Axtr0-AI/AxtroBot/raw/main/AxtroBot-Windows.zip)** (about 33 MB)
 
-Use that link, not the green **Code** button. The Code button only gives you the source files,
-without the parts the bot needs to run.
+The same file is in the file list at the top of this page: click `AxtroBot-Windows.zip`, then
+the download button. It is also on the [Releases page](https://github.com/Axtr0-AI/AxtroBot/releases).
 
 The zip has everything the bot needs. You do not need Python, a graphics card or anything else.
-Each release is a fixed version of the bot; newer versions are posted on the
-[Releases page](https://github.com/Axtr0-AI/AxtroBot/releases).
+It is a fixed version of the bot; newer versions replace it as they are posted.
 
 ### What you need
 
@@ -46,9 +45,9 @@ can join your game and play the bot.
 
 ## What is in this repository
 
-[`player/`](player) holds the code inside the download: the launcher and the bot that plays in
-the real game. The trained model and the bundled Python are only in the zip on the
-[Releases page](https://github.com/Axtr0-AI/AxtroBot/releases).
+- `AxtroBot-Windows.zip` is the download: the bot, its trained model and everything it needs to run.
+- [`player/`](player) shows the code inside that zip: the launcher and the bot that plays in the
+  real game. On its own it is not enough to play; use the zip.
 
 ## Built with
 
