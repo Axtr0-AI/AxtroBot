@@ -1,16 +1,17 @@
 # AxtroBot
 
 AxtroBot is a 1v1 Rocket League bot trained in simulation. One player handles
-kickoffs, open play, aerial carries and defense. It reads the other car on
-kickoff and adjusts its first touch when it has a clear lead to the ball.
+kickoffs, open play, aerial carries and defense. This build combines five
+open-play checkpoints through **14,082,788,816 training steps**.
 
 It plays **offline matches only**, through [RLBot v5](https://github.com/RLBot/launcher/releases/latest).
 It cannot be used in online matches.
 
 ## Download
 
-Click the green **Code** button at the top of this page, then **Download ZIP**.
-You can also **[download AxtroBot for Windows](https://github.com/Axtr0-AI/AxtroBot/archive/refs/heads/main.zip)**.
+**[Download AxtroBot for Windows](https://github.com/Axtr0-AI/AxtroBot/releases/latest/download/AxtroBot-Windows.zip)**
+
+You can also use the green **Code** button and choose **Download ZIP**.
 
 The ZIP includes the model and Python runtime. The bot runs on the CPU.
 Playing matches leaves the model unchanged.
@@ -42,8 +43,12 @@ game and play the bot.
 
 - The bot plays 1v1 in a standard arena, in an Octane.
 - Aim for a steady 120 FPS or more. Stutters can affect kickoff timing.
-- The open-play network trained for 12,759,033,680 steps. The bot chooses
-  controls every eight physics ticks. The same ZIP works for Epic and Steam.
+- The bot chooses controls every eight physics ticks. The same ZIP works for Epic and Steam.
+- When the opponent waits, the bot takes a softer first touch from the three deeper
+  kickoff positions. It keeps the previous approach against a rushing opponent.
+- The bot times wave dashes on low landings and reads high backboard rebounds earlier.
+  It still struggles with fast double taps. It can also hop over an attacker trying
+  to demo it on a low shot, though the dodge can miss.
 
 ## What is in here
 

@@ -1,8 +1,8 @@
 AXTROBOT   /   Windows x64   /   1v1
 
 One player handles kickoffs, open play, aerials and defense automatically.
-The launcher displays the training step of its open-play network. The ZIP
-includes Python and the model. Playing does not change its weights.
+This build averages five open-play saves through 14,082,788,816 steps.
+The ZIP includes Python and the model. Playing does not change its weights.
 
 GET READY ON THE PC RUNNING THE BOT
 

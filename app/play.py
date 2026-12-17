@@ -62,7 +62,7 @@ def game_open():
                for proc in psutil.process_iter(["name"], ad_value=""))
 
 def main():
-    print(f"\n  AxtroBot    |    1 v 1    |    Adaptive kickoffs    |    Open play {STEPS:,} steps\n")
+    print(f"\n  AxtroBot    |    1 v 1    |    Five open-play saves through {STEPS:,} steps\n")
     validate()
     print("  Model and match files checked.")
     if "--check" in sys.argv:
