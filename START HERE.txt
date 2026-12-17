@@ -1,9 +1,8 @@
 AXTROBOT   /   Windows x64   /   1v1
 
-This copy plays with a fixed champion. The launcher shows its training step.
-It includes Python, the bot's playing code and its model. It cannot train or
-download newer champions. Keep the folder and ZIP on your PC if you want to
-keep the model private.
+One player handles kickoffs, open play, aerials and defense automatically.
+The launcher displays the training step of its open-play network. The ZIP
+includes Python and the model. Playing does not change its weights.
 
 GET READY ON THE PC RUNNING THE BOT
 

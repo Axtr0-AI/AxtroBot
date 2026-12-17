@@ -6,6 +6,6 @@ agent_id = "homegrown/rl-bot"
 
 [details]
 description = "A 1v1 bot trained from scratch with reinforcement learning (RLGym + PPO)."
-fun_fact = "Everything it knows, it learned by playing itself."
+fun_fact = "AxtroBot learned kickoffs, air carries and demo defense in simulation."
 language = "Python"
 tags = ["1v1"]

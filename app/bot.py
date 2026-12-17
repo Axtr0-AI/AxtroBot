@@ -22,7 +22,7 @@ class TrainedBot(Bot):
     def initialize(self):
         self.brain = Brain()
         self.brain.load_best()
-        self.logger.info("Loaded AxtroBot at %s steps", f"{self.brain.steps:,}")
+        self.logger.info("Loaded AxtroBot 1v1 from a %s-step parent", f"{self.brain.steps:,}")
 
         self.action_table = LookupTableAction.make_lookup_table()
         self.obs_builder = build_obs_builder()

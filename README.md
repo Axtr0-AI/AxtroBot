@@ -1,7 +1,8 @@
 # AxtroBot
 
-A 1v1 Rocket League bot that learned the game from scratch by playing against itself, over
-billions of steps of practice. Everything it knows, it worked out on its own.
+AxtroBot is a 1v1 Rocket League bot trained in simulation. One player handles
+kickoffs, open play, aerial carries and defense. It reads the other car on
+kickoff and adjusts its first touch when it has a clear lead to the ball.
 
 It plays **offline matches only**, through [RLBot v5](https://github.com/RLBot/launcher/releases/latest).
 It cannot be used in online matches.
@@ -9,16 +10,16 @@ It cannot be used in online matches.
 ## Download
 
 Click the green **Code** button at the top of this page, then **Download ZIP**.
-Or use this link: **[Download AxtroBot](https://github.com/Axtr0-AI/AxtroBot/archive/refs/heads/main.zip)** (about 35 MB)
+You can also **[download AxtroBot for Windows](https://github.com/Axtr0-AI/AxtroBot/archive/refs/heads/main.zip)**.
 
-The download has everything the bot needs. You do not need Python, a graphics card or anything
-else. It is a fixed version of the bot; this page is updated when a stronger one is ready.
+The ZIP includes the model and Python runtime. The bot runs on the CPU.
+Playing matches leaves the model unchanged.
 
 ## What you need
 
 - A 64-bit Windows PC
 - Rocket League, installed through Epic Games or Steam
-- RLBot v5: install it with the Windows installer from
+- RLBot v5. Install it with the Windows installer from
   [the RLBot launcher releases](https://github.com/RLBot/launcher/releases/latest) and open it once
 
 ## Play against it
@@ -40,7 +41,9 @@ game and play the bot.
 ## Good to know
 
 - The bot plays 1v1 in a standard arena, in an Octane.
-- Aim for a steady 120 FPS or more; the bot plays worse if the game stutters.
+- Aim for a steady 120 FPS or more. Stutters can affect kickoff timing.
+- The open-play network trained for 12,759,033,680 steps. The bot chooses
+  controls every eight physics ticks. The same ZIP works for Epic and Steam.
 
 ## What is in here
 
