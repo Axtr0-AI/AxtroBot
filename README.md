@@ -2,7 +2,7 @@
 
 AxtroBot is a 1v1 Rocket League bot trained in simulation. One player handles
 kickoffs, open play, aerial carries and defense. This build combines five
-open-play checkpoints through **14,082,788,816 training steps**.
+open-play checkpoints through **19,087,923,104 training steps**.
 
 It plays **offline matches only**, through [RLBot v5](https://github.com/RLBot/launcher/releases/latest).
 It cannot be used in online matches.
@@ -39,23 +39,34 @@ Windows may ask you to confirm before it runs the file, because it came from the
 `START HERE.txt` has more detail, including how to host a LAN match so a friend can join your
 game and play the bot.
 
+## What's new in 19.09B
+
+- **Kickoffs**. On either diagonal, AxtroBot checks its angle as the speed flip
+  ends and corrects its line if the opponent is rushing. From deeper starts,
+  it checks again on landing and can slow down when the other player backs off.
+- **Aerial defense**. AxtroBot turns toward goal earlier on wall attacks. On
+  the way back, it accounts for its turning speed and the attacker's movement
+  when deciding where to jump for a backboard rebound.
+- **Goal-line defense**. AxtroBot can change how it challenges a low carry
+  or saves a fast ground shot. When an attacker runs ahead of a rolling shot,
+  it can hop and turn back toward the ball or dodge sideways.
+
+Late kickoff fakes, fast double taps and bumps in front of goal can still beat
+it. The bot has been tested in simulation. It has no verified human rank.
+
 ## Good to know
 
 - The bot plays 1v1 in a standard arena, in an Octane.
 - Aim for a steady 120 FPS or more. Stutters can affect kickoff timing.
 - The bot chooses controls every eight physics ticks. The same ZIP works for Epic and Steam.
-- When the opponent waits, the bot takes a softer first touch from the three deeper
-  kickoff positions. It keeps the previous approach against a rushing opponent.
-- The bot times wave dashes on low landings and reads high backboard rebounds earlier.
-  It still struggles with fast double taps. It can also hop over an attacker trying
-  to demo it on a low shot, though the dodge can miss.
+- The bot can wave dash on low landings. Sustained chain dashes remain a weakness.
 
 ## What is in here
 
 | Item | What it is |
 |---|---|
 | `Play AxtroBot.bat` | The file you double-click. |
-| `app` | The bot: its playing code, its trained model and the match settings. |
+| `app` | The playing code, trained model and match settings. |
 | `runtime` | A copy of Python 3.12 and the libraries the bot uses, so nothing has to be installed. |
 | `START HERE.txt` | Longer instructions, including LAN play. |
 | `Third-party notices.txt` | The licences of the bundled open-source software. |
