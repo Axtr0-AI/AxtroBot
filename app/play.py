@@ -43,28 +43,35 @@ def validate():
         for p in cv.BOOST_LOCATIONS])
     player.match_config = load_match_config(BASE / "Epic.toml")
     player.initialize()
-    packet = flat.GamePacket(
-        players=[flat.PlayerInfo(player_id=10+10*i, team=i, boost=33.0,
-                    demolished_timeout=-1.0, dodge_timeout=-1.0,
-                    physics=flat.Physics(location=flat.Vector3(0., (-4608.,4608.)[i],17.),
-                                 rotation=flat.Rotator(0.,(1.570796,-1.570796)[i],0.)))
-                 for i in (0,1)],
-        boost_pads=[flat.BoostPadState(is_active=True) for _ in cv.BOOST_LOCATIONS],
-        balls=[flat.BallInfo(physics=flat.Physics(location=flat.Vector3(0.,0.,93.15)))],
-        match_info=flat.MatchInfo(match_phase=flat.MatchPhase.Kickoff, frame_num=10))
-    command=player.get_output(packet)
-    if not isinstance(command, flat.ControllerState) or player.last_decision_frame!=10:
+    for frame in range(10, 27):  # two moves and a bit: the second and the third are thought about
+        command = player.get_output(flat.GamePacket(
+            players=[flat.PlayerInfo(player_id=10+10*i, team=i, boost=33.0,
+                        demolished_timeout=-1.0, dodge_timeout=-1.0,
+                        physics=flat.Physics(location=flat.Vector3(0., (-4608.,4608.)[i],17.),
+                                     rotation=flat.Rotator(0.,(1.570796,-1.570796)[i],0.)))
+                     for i in (0,1)],
+            boost_pads=[flat.BoostPadState(is_active=True) for _ in cv.BOOST_LOCATIONS],
+            balls=[flat.BallInfo(physics=flat.Physics(location=flat.Vector3(0.,0.,93.15)))],
+            match_info=flat.MatchInfo(match_phase=flat.MatchPhase.Kickoff, frame_num=frame)))
+    if not isinstance(command, flat.ControllerState) or player.last_decision_frame!=26:
         raise RuntimeError("The bot failed its kickoff check.")
-    return command
+    if player.ahead is None:
+        return "  Look-ahead: OFF on this PC. The bot still plays, but weaker."
+    if player.failures or player.count["looked ahead"]!=2:
+        raise RuntimeError("The look-ahead failed its check.")
+    speed = "full speed" if player.ahead.small else "on (fewer lines per move on this processor)"
+    player.retire()
+    return f"  Look-ahead: {speed}."
 
 def game_open():
     return any((proc.info["name"] or "").lower()=="rocketleague.exe"
                for proc in psutil.process_iter(["name"], ad_value=""))
 
 def main():
-    print(f"\n  AxtroBot    |    1 v 1    |    Five open-play saves through {STEPS:,} steps\n")
-    validate()
+    print(f"\n  AxtroBot    |    1 v 1    |    {STEPS:,} steps    |    looks ahead\n")
+    look_ahead = validate()
     print("  Model and match files checked.")
+    print(look_ahead)
     if "--check" in sys.argv:
         return 0
     print("""

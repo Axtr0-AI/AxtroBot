@@ -1,4 +1,9 @@
-"""AxtroBot champion for RLBot v5 offline and LAN games."""
+"""AxtroBot for RLBot v5, offline and LAN games.
+
+It picks new buttons 15 times a second. During the last few frames of each move it tries its next moves out in its own copy
+of the match (look_ahead.py) and takes the one that ends best. If looking ahead is not possible on this PC, or a thought is
+not ready in time, it plays the brain's favourite move instead.
+"""
 import os
 from types import SimpleNamespace
 os.environ["OPENBLAS_NUM_THREADS"] = "1"
@@ -13,6 +18,7 @@ from rlgym_compat import GameState  # noqa: E402
 
 import config  # noqa: E402
 from env import build_obs_builder  # noqa: E402
+from look_ahead import Delay, LookAhead, buttons, describe  # noqa: E402
 from policy import Brain  # noqa: E402
 
 AGENT_ID = "homegrown/rl-bot"  # must match agent_id in bot.toml
@@ -22,7 +28,7 @@ class TrainedBot(Bot):
     def initialize(self):
         self.brain = Brain()
         self.brain.load_best()
-        self.logger.info("Loaded AxtroBot 1v1 with five open-play saves through %s steps", f"{self.brain.steps:,}")
+        self.logger.info("Loaded AxtroBot at %s steps", f"{self.brain.steps:,}")
 
         self.action_table = LookupTableAction.make_lookup_table()
         self.obs_builder = build_obs_builder()
@@ -42,20 +48,77 @@ class TrainedBot(Bot):
             self.pad_recharge.append(float(cv.BIG_PAD_RECHARGE_SECONDS if pad.is_full_boost
                                            else cv.SMALL_PAD_RECHARGE_SECONDS))
 
+        self.ahead = None
+        self.plan = None  # the next move, once it has been thought about
+        self.delay = Delay()
+        self.failures, self.slowest = 0, 0.0
+        self.count = {"looked ahead": 0, "favourite": 0}
+        try:
+            ahead = LookAhead()
+            for _ in range(10):  # (the first thoughts are slow: get them over with before the match)
+                ahead.prepare(0, ahead.think(0))
+            ahead.forget()
+            self.lead = int(ahead.settings["lead_ticks"])
+            self.ahead = ahead
+            self.logger.info("Looking ahead%s", "" if ahead.small else " (without AVX-512: fewer lines per move)")
+        except Exception as error:
+            self.logger.warning("Cannot look ahead on this PC (%s): playing the brain's favourite moves.", error)
+
     def get_output(self, packet: GamePacket) -> ControllerState:
         self.game_state.update(packet)
         self._track(packet)
         playing = packet.match_info.match_phase in (MatchPhase.Active, MatchPhase.Kickoff)
         if not self.brain.loaded or not playing or len(packet.balls) == 0:
-            self.last_decision_frame = None
-            return ControllerState()
+            self.last_decision_frame = self.plan = None
+            if self.ahead is not None:
+                self.ahead.forget()
+            self.controller = ControllerState()
+            return self.controller
 
-        # Choose new buttons every TICK_SKIP frames, hold them in between (same rhythm as training).
+        # New buttons every TICK_SKIP frames, held in between (same rhythm as training).
         frame = packet.match_info.frame_num
-        if self.last_decision_frame is None or not 0 <= frame - self.last_decision_frame < config.TICK_SKIP:
+        for player in packet.players:
+            if player.player_id == self.player_id:
+                self.delay.note(frame, buttons(player.last_input))
+        since = None if self.last_decision_frame is None else frame - self.last_decision_frame
+        if since is None or not 0 <= since < config.TICK_SKIP:
+            plan, self.plan = self.plan, None
             self.last_decision_frame = frame
-            self._decide(packet)
+            if plan is not None and since is not None and 0 <= since < config.TICK_SKIP + 4:
+                self.count["looked ahead"] += 1
+                self._press(plan)
+            else:
+                self.count["favourite"] += 1
+                if self.ahead is not None:
+                    self.ahead.forget()
+                self._decide(packet)
+            self.delay.pressed(frame, buttons(self.controller))
+        elif self.ahead is not None and self.plan is None and since >= config.TICK_SKIP - self.lead:
+            self.plan = self._think(packet, config.TICK_SKIP - since + self.delay.frames)
         return self.controller
+
+    def _think(self, packet: GamePacket, ticks):
+        """The best move for the moment "ticks" frames away (when it will start), or None."""
+        try:
+            self._refresh(packet)
+            players = {p.player_id: p for p in packet.players}
+            side = describe(self.ahead.state, self.game_state, self.player_id, self.controller, players)
+            self.ahead.put()
+            self.ahead.play_on(ticks)
+            move = self.ahead.think(side)
+            self.ahead.prepare(side, move)
+            self.slowest = max(self.slowest, float(self.ahead.info[1]))
+            return move
+        except Exception as error:
+            self.failures += 1
+            if self.failures in (1, 10, 100, 1000):
+                self.logger.warning("Looking ahead failed %d times (%s)", self.failures, error)
+            return None
+
+    def retire(self):
+        if self.ahead is not None:
+            self.logger.info("Moves: %s, failures %d, slowest thought %.0f ms", self.count, self.failures, self.slowest)
+            self.ahead.close()
 
     def _track(self, packet: GamePacket):
         """Every frame, patch two details so the game looks exactly like the training simulator.
@@ -81,21 +144,28 @@ class TrainedBot(Bot):
         me = self.game_state.cars.get(self.player_id)
         if me is None:
             return None
-        self._fix_boost_pad_timers(packet)
-        for player_id, car in self.game_state.cars.items():
-            car.air_time_since_jump = self.air_time.get(player_id, 0.0)
+        self._refresh(packet)
         return self.obs_builder.build_obs([self.player_id], self._one_v_one_view(me), {})[self.player_id]
 
     def _decide(self, packet: GamePacket):
         obs = self._build_obs(packet)
         if obs is None:
             return
-        action = self.action_table[int(self.brain.act(obs)[0])]
+        self._press(int(self.brain.act(obs)[0]))
+
+    def _press(self, move):
+        action = self.action_table[move]
         self.controller = ControllerState(
             throttle=float(action[0]), steer=float(action[1]), pitch=float(action[2]), yaw=float(action[3]),
             roll=float(action[4]), jump=bool(action[5] > 0), boost=bool(action[6] > 0),
             handbrake=bool(action[7] > 0),
         )
+
+    def _refresh(self, packet: GamePacket):
+        """Two numbers the game counts differently: time until a boost pad is back, and time since a jump ended."""
+        self._fix_boost_pad_timers(packet)
+        for player_id, car in self.game_state.cars.items():
+            car.air_time_since_jump = self.air_time.get(player_id, 0.0)
 
     def _fix_boost_pad_timers(self, packet: GamePacket):
         timers = self.game_state.boost_pad_timers

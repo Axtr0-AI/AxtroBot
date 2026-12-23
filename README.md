@@ -1,8 +1,8 @@
 # AxtroBot
 
-AxtroBot is a 1v1 Rocket League bot trained in simulation. One player handles
-kickoffs, open play, aerial carries and defense. This build combines five
-open-play checkpoints through **19,087,923,104 training steps**.
+AxtroBot is a 1v1 Rocket League bot that learned the game in simulation, over **36,395,506,112 training steps**.
+Before every move it now also **looks ahead**: it tries out a couple of dozen plans in its own copy of the match and
+picks the one that ends best, 15 times a second.
 
 It plays **offline matches only**, through [RLBot v5](https://github.com/RLBot/launcher/releases/latest).
 It cannot be used in online matches.
@@ -13,12 +13,14 @@ It cannot be used in online matches.
 
 You can also use the green **Code** button and choose **Download ZIP**.
 
-The ZIP includes the model and Python runtime. The bot runs on the CPU.
+The ZIP includes the model and Python runtime. The bot runs on the processor, not the graphics card.
 Playing matches leaves the model unchanged.
 
 ## What you need
 
-- A 64-bit Windows PC
+- A 64-bit Windows PC. The look-ahead needs a processor with AVX2 (nearly every PC since 2015) and works best with 6 or
+  more cores. Processors with AVX-512, such as AMD's Ryzen 7000 and 9000, let it try more plans per move. Without AVX2
+  the bot still plays, but weaker
 - Rocket League, installed through Epic Games or Steam
 - RLBot v5. Install it with the Windows installer from
   [the RLBot launcher releases](https://github.com/RLBot/launcher/releases/latest) and open it once
@@ -39,34 +41,37 @@ Windows may ask you to confirm before it runs the file, because it came from the
 `START HERE.txt` has more detail, including how to host a LAN match so a friend can join your
 game and play the bot.
 
-## What's new in 19.09B
+## What's new
 
-- **Kickoffs**. On either diagonal, AxtroBot checks its angle as the speed flip
-  ends and corrects its line if the opponent is rushing. From deeper starts,
-  it checks again on landing and can slow down when the other player backs off.
-- **Aerial defense**. AxtroBot turns toward goal earlier on wall attacks. On
-  the way back, it accounts for its turning speed and the attacker's movement
-  when deciding where to jump for a backboard rebound.
-- **Goal-line defense**. AxtroBot can change how it challenges a low carry
-  or saves a fast ground shot. When an attacker runs ahead of a rolling shot,
-  it can hop and turn back toward the ball or dodge sideways.
+- **It looks ahead.** For each plan it plays the next half second forward in its own simulator, against several ways the
+  other car could answer, and keeps the best one. While it is making one move it already thinks about the next.
+- **A stronger brain**, trained almost twice as long as the last version.
+- **No scripted moves.** The hand-written kickoff and defense tricks of the last version are gone. Everything it does
+  now is its own play.
 
-Late kickoff fakes, fast double taps and bumps in front of goal can still beat
-it. The bot has been tested in simulation. It has no verified human rank.
+In simulated play against the last version (19.09B), starting from kickoffs and from open play:
+
+| This version running as | Time played | Goals |
+|---|---:|---:|
+| A fast PC (6 threads, AVX-512) | 8 minutes | 43-2 |
+| An imitated slower PC (3 threads, no AVX-512) | 6 minutes | 34-3 |
+
+These were short tests against one opponent. The bot has no verified human rank.
 
 ## Good to know
 
 - The bot plays 1v1 in a standard arena, in an Octane.
 - Aim for a steady 120 FPS or more. Stutters can affect kickoff timing.
-- The bot chooses controls every eight physics ticks. The same ZIP works for Epic and Steam.
-- The bot can wave dash on low landings. Sustained chain dashes remain a weakness.
+- It keeps several processor cores busy during a match. If the game stutters, close other heavy programs.
+- To see how well the look-ahead runs on your PC, start the bot and read the line that begins with `Look-ahead:`.
+- The same ZIP works for Epic and Steam.
 
 ## What is in here
 
 | Item | What it is |
 |---|---|
 | `Play AxtroBot.bat` | The file you double-click. |
-| `app` | The playing code, trained model and match settings. |
+| `app` | The playing code, trained model, look-ahead and match settings. |
 | `runtime` | A copy of Python 3.12 and the libraries the bot uses, so nothing has to be installed. |
 | `START HERE.txt` | Longer instructions, including LAN play. |
 | `Third-party notices.txt` | The licences of the bundled open-source software. |
@@ -75,6 +80,7 @@ it. The bot has been tested in simulation. It has no verified human rank.
 
 - [RLBot v5](https://github.com/RLBot), which lets bots play in the real game
 - [RLGym](https://rlgym.org/), for reading the game the way the bot expects
+- [RocketSim](https://github.com/ZealanL/RocketSim), the simulator the look-ahead thinks in
 - Python 3.12, NumPy and psutil
 
 AxtroBot is a fan project. It is not affiliated with or endorsed by Psyonix or Epic Games.

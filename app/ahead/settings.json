@@ -1,0 +1,39 @@
+{
+ "scale": 4.69096246743303,
+ "gamma": 0.995,
+ "weights": [
+  10.0,
+  0.075,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  3.0,
+  0.0,
+  0.0,
+  0.0,
+  0.0,
+  1.0
+ ],
+ "tries": 8,
+ "steps": 8,
+ "views": 5,
+ "temperature": 1.0,
+ "budget_ms": 14.0,
+ "lead_ticks": 3,
+ "threads": 0,
+ "plans": 1,
+ "rolled": 8,
+ "own": 1.0,
+ "deep": 8,
+ "often": 0.5,
+ "keep": 6,
+ "sift": 0,
+ "grow": 0,
+ "ahead_of_time": {
+  "rolled": 40,
+  "keep": 8,
+  "views": 5,
+  "budget_ms": 60.0
+ }
+}

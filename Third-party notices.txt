@@ -21,3 +21,7 @@ rlgym-rocket-league 2.0.1   https://pypi.org/project/rlgym-rocket-league/2.0.1/
     runtime/vendor/rlgym_rocket_league-2.0.1.dist-info/licenses/LICENSE
 rlgym-compat 2.3.6   https://pypi.org/project/rlgym-compat/2.3.6/
     runtime/vendor/rlgym_compat-2.3.6.dist-info/licenses/LICENSE
+RocketSim   https://github.com/ZealanL/RocketSim
+Bullet Physics 3.24   https://github.com/bulletphysics/bullet3
+    both inside app/ahead/look_ahead.dll, licences in app/ahead/LICENSES.txt
+Arena shapes in app/ahead/arena, unchanged from rlgym-rocket-league 2.0.1

@@ -1,7 +1,7 @@
 AXTROBOT   /   Windows x64   /   1v1
 
-One player handles kickoffs, open play, aerials and defense automatically.
-This build averages five open-play saves through 19,087,923,104 steps.
+This build has 36,395,506,112 training steps. Before every move it tries
+plans out in its own copy of the match and picks the one that ends best.
 The ZIP includes Python and the model. Playing does not change its weights.
 
 GET READY ON THE PC RUNNING THE BOT
@@ -53,9 +53,12 @@ If you give your friend this ZIP for local play, they get a copy of the
 model. They do not need your training setup or a training GPU. Aim for a
 steady 120 FPS if possible. Close demanding programs if frames drop.
 
+The look-ahead uses several processor cores. The launcher prints a line that
+starts with "Look-ahead:" and tells you how well it runs on your PC.
+
 CHECKS
 
 You can run "Play AxtroBot.bat" --check from a command prompt in this folder.
-This tests the model, a simulated kickoff and the match settings. It does
+This tests the model, the look-ahead, a simulated kickoff and match settings. It does
 not start the game or test the network. For a real match, verify that the
 bot appears on Orange and drives at kickoff.
