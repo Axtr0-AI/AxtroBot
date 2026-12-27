@@ -1,4 +1,4 @@
-"""Builds the practice environment. Shared by training, the viewer and the in-game bot."""
+"""What the bot sees each decision. Must be exactly what it saw in training."""
 import numpy as np
 from rlgym.rocket_league import common_values as cv
 from rlgym.rocket_league.obs_builders import DefaultObs

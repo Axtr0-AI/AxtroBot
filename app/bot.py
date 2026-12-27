@@ -38,8 +38,10 @@ class TrainedBot(Bot):
         self.last_frame = None
         self.air_time = {}
 
-        # Boost pads: the game lists them in a different order than training did,
-        # and counts time since pickup where training counted time until respawn.
+        # Boost pads: the game lists them in a different order than training did. Its timer counts the seconds UNTIL a pad is
+        # back, as training did (measured in real matches), although RLBot describes it as the time since it was taken.
+        # _fix_boost_pad_timers keeps an eye on which way it runs.
+        self.pad_seen, self.pad_rises = {}, 0
         known = np.array(cv.BOOST_LOCATIONS)[:, :2]
         self.pad_index, self.pad_recharge = [], []
         for pad in self.field_info.boost_pads:
@@ -99,6 +101,7 @@ class TrainedBot(Bot):
 
     def _think(self, packet: GamePacket, ticks):
         """The best move for the moment "ticks" frames away (when it will start), or None."""
+        ticks = max(ticks - 1, 0)  # (the game carries out a new move in the very next tick, the simulator one tick after that)
         try:
             self._refresh(packet)
             players = {p.player_id: p for p in packet.players}
@@ -170,7 +173,12 @@ class TrainedBot(Bot):
     def _fix_boost_pad_timers(self, packet: GamePacket):
         timers = self.game_state.boost_pad_timers
         for i, pad in enumerate(packet.boost_pads):
-            timers[self.pad_index[i]] = 0.0 if pad.is_active else max(self.pad_recharge[i] - pad.timer, 0.0)
+            before, now = self.pad_seen.get(i, 0.0), 0.0 if pad.is_active else float(pad.timer)
+            self.pad_seen[i] = now
+            if before > 0 and now > 0 and 0 < abs(now - before) < 1:  # still the same wait: does the number fall or rise?
+                self.pad_rises = min(max(self.pad_rises + (1 if now > before else -1), -50), 50)
+            left = self.pad_recharge[i] - now if self.pad_rises > 0 else now
+            timers[self.pad_index[i]] = 0.0 if pad.is_active else min(max(left, 0.0), self.pad_recharge[i])
 
     def _one_v_one_view(self, me):
         """The bot trained 1v1, so show it only itself and the nearest opponent."""

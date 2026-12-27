@@ -105,7 +105,10 @@ class LookAhead:
 
     def put(self, state=None):
         self._settle()
-        self._check(self._lib.fs_planner_put(self._handle, self.state if state is None else state))
+        state = self.state if state is None else state
+        self._check(self._lib.fs_planner_put(self._handle, state))
+        self._check(self._lib.fs_planner_ahead(self._handle, 1))  # (works out what the wheels carry over from tick to tick)
+        self._check(self._lib.fs_planner_put(self._handle, state))
 
     def play_on(self, ticks):
         """Play the situation on for some 1/120 s ticks with the buttons both cars are holding."""
@@ -165,12 +168,12 @@ def describe(state, game, me_id, holding, players):
         c[9:12], c[12:15], c[15:18] = m[:, 0], m[:, 1], m[:, 2]
         info = players[player_id]
         held = buttons(holding if player_id == me_id else info.last_input)
-        c[18:27] = (car.boost_amount, car.on_ground, car.has_jumped, car.is_jumping, min(car.jump_time, 0.2) if car.is_jumping else 0.0,
+        c[18:27] = (car.boost_amount, car.on_ground, car.has_jumped, car.is_jumping, min(car.jump_time, 0.2) if car.is_jumping else 0.2 if car.has_jumped else 0.0,
                     car.has_double_jumped, car.has_flipped, car.is_flipping and not car.on_ground, car.flip_time)
         c[27:30] = car.flip_torque
         c[30:35] = (car.air_time_since_jump, car.demo_respawn_timer, car.supersonic_time, car.boost_active_time, car.handbrake)
         c[35:43] = held
-        c[43:51] = held
+        c[43:51] = buttons(info.last_input)  # (the tick before: what the game says it used)
     return side
 
 

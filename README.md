@@ -1,7 +1,7 @@
 # AxtroBot
 
 AxtroBot is a 1v1 Rocket League bot that learned the game in simulation, over **36,395,506,112 training steps**.
-Before every move it now also **looks ahead**: it tries out a couple of dozen plans in its own copy of the match and
+Before every move it also **looks ahead**: it tries out a couple of dozen plans in its own copy of the match and
 picks the one that ends best, 15 times a second.
 
 It plays **offline matches only**, through [RLBot v5](https://github.com/RLBot/launcher/releases/latest).
@@ -43,18 +43,29 @@ game and play the bot.
 
 ## What's new
 
+**27 December 2026: its copy of the match fits the real game.** The brain is the same as before. Recordings of real
+matches showed four small mistakes in how the bot followed the game, and all four are fixed:
+
+- **Boost pads.** It read the timers of taken boost pads the wrong way round: a pad that had just been taken looked
+  ready, and one about to come back looked freshly taken.
+- **Timing.** The game carries out a new move 1/120 of a second sooner than the look-ahead had planned for.
+- **Its own car.** Every plan now starts with the right wheel forces.
+- **Landings and flip resets.** After a jump, its plans did not know that landing, or touching the ball with all four
+  wheels, gives the jump back.
+
+In simulated matches that report everything the way the real game does, it beat the version of 22 December **83-41** in
+40 minutes. That is the bot against an older version of itself, not against people.
+
+**22 December 2026: look-ahead.**
+
 - **It looks ahead.** For each plan it plays the next half second forward in its own simulator, against several ways the
   other car could answer, and keeps the best one. While it is making one move it already thinks about the next.
-- **A stronger brain**, trained almost twice as long as the last version.
-- **No scripted moves.** The hand-written kickoff and defense tricks of the last version are gone. Everything it does
+- **A stronger brain**, trained almost twice as long as the version before.
+- **No scripted moves.** The hand-written kickoff and defense tricks of the version before are gone. Everything it does
   now is its own play.
 
-In simulated play against the last version (19.09B), starting from kickoffs and from open play:
-
-| This version running as | Time played | Goals |
-|---|---:|---:|
-| A fast PC (6 threads, AVX-512) | 8 minutes | 43-2 |
-| An imitated slower PC (3 threads, no AVX-512) | 6 minutes | 34-3 |
+That version beat the one before it (19.09B steps) 43-2 in 8 minutes of simulated play on a fast PC, and 34-3 in
+6 minutes with settings that imitate a slower PC.
 
 These were short tests against one opponent. The bot has no verified human rank.
 
