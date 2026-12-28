@@ -1,15 +1,18 @@
 """Looking ahead: before every move the bot tries a number of plans out in a copy of the match, plays each on for about
-half a second with its own brain in both cars, and takes the one that ends best. There are no hand-written moves.
-While a move is being made it already looks for good plans for the next one ("prepare"); the decision itself then tries
-the best of those again from what really happened.
+half a second and takes the one that ends best. In there its own brain drives its car, and the other car plays on in
+several ways: like the brain, like a person, or, when it could be coming for a crash, straight at the bot's car.
+None of the bot's plans is written by hand: they are the brain's own play, that of two helper brains, or moves out of a hat.
+While a move is being made it already looks for good plans for the next decision ("prepare"); the decision itself then
+tries the best of those again from what really happened.
 
 The work is done in look_ahead.dll on several processor threads. The folder "ahead" next to this file holds it, the
-brain, the arena's shape and settings.json. It needs a processor with AVX2 (nearly every PC since 2015). With AVX-512
-it uses a smaller, faster copy of the brain for the lines it plays on, so it gets through more of them.
+brains, the arena's shape and settings.json. It needs a processor with AVX2 (nearly every PC since 2015). With AVX-512
+it uses smaller, faster copies of the brains for the lines it plays on, so it gets through more of them.
 """
 import collections
 import ctypes
 import json
+import math
 import os
 import threading
 
@@ -32,31 +35,27 @@ class LookAhead:
         with open(os.path.join(folder, "settings.json")) as f:
             self.settings = {**json.load(f), **changes}
         s = self.settings
-        lib = self._lib = ctypes.CDLL(os.path.join(folder, "look_ahead.dll"))
-        lib.fs_last_error.restype = ctypes.c_char_p
-        lib.fs_init.argtypes = [ctypes.c_wchar_p]
-        lib.fs_planner_create.restype = ctypes.c_void_p
-        lib.fs_planner_create.argtypes = [ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_float, ctypes.c_float, _F,
-                                          ctypes.c_int, ctypes.c_uint64]
-        lib.fs_planner_destroy.restype = None
-        lib.fs_planner_destroy.argtypes = [ctypes.c_void_p]
-        lib.fs_planner_put.argtypes = [ctypes.c_void_p, _F]
-        lib.fs_planner_ahead.argtypes = [ctypes.c_void_p, ctypes.c_int]
-        lib.fs_planner_view.argtypes = [ctypes.c_void_p, ctypes.c_int, _F]
-        lib.fs_planner_forget.argtypes = [ctypes.c_void_p]
-        lib.fs_planner_plan2.argtypes = [ctypes.c_void_p, ctypes.c_int, _F, ctypes.c_uint64, _I, _F, _F]
-        lib.fs_planner_ponder.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, _F, ctypes.c_uint64, _F]
-        lib.fs_planner_stop.argtypes = [ctypes.c_void_p, ctypes.c_int]
-        lib.fs_planner_small.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
+        lib = self._lib = self._library(os.path.join(folder, "look_ahead.dll"))
         self._check(lib.fs_init(os.path.join(folder, "arena")))
-        threads = s.get("threads") or max(2, min(6, (os.cpu_count() or 4) // 2 - 1))
-        brains = [os.path.join(folder, x) for x in ("policy.bin", "critic.bin")]
-        weights = np.array(s["weights"], dtype=np.float32)
-        self._handle = lib.fs_planner_create(*brains, s["scale"], s["gamma"], weights, threads, 1)
+        # half of what the processor can do at once: the other half is for the game
+        threads = s.get("threads") or max(2, min(8, (os.cpu_count() or 4) // 2))
+        self._handle = lib.fs_planner_create(os.path.join(folder, "policy.bin"), os.path.join(folder, "critic.bin"),
+                                             s["scale"], s["gamma"], threads, 1)
         if not self._handle:
             raise RuntimeError(lib.fs_last_error().decode(errors="replace"))
-        small = os.path.join(folder, "small.bin")
-        self.small = os.path.isfile(small) and lib.fs_planner_small(self._handle, small) == 0  # (needs a recent processor)
+        self.small = lib.fs_planner_small(self._handle, os.path.join(folder, "small.bin")) == 0  # (needs AVX-512)
+        if self.small:  # how a person might drive the other car; ways: who drives it in each way of playing on, 0 the brain, 1 a person
+            other = s["other_car"]
+            ways = np.array(other["ways"], np.int32)
+            self._check(lib.fs_planner_rival(self._handle, os.path.join(folder, other["brain"]), ways, len(ways)))
+        # While the other car could be on top of this one within so many seconds, it may be coming for the CAR (way -3).
+        danger = s["danger"]
+        ways = np.array([w if self.small or w < 1 else 0 for w in danger["ways"]], np.int32)
+        self._check(lib.fs_planner_danger(self._handle, danger["seconds"], danger["straight"], danger["speed"], ways,
+                                          len(ways), danger["wild"]))
+        for brain in s["helpers"]:  # brains that have practised other things: a few plans are played on as they like
+            self._check(lib.fs_planner_helper(self._handle, os.path.join(folder, brain["brain"]),
+                                              os.path.join(folder, brain["small"]), brain["one_side"], brain["plans"]))
         self._now = self._numbers(s)
         self._early = self._numbers({**s, **s["ahead_of_time"]}) if s.get("ahead_of_time") else None
         self._job, self._idle, self._wake = None, threading.Event(), threading.Event()
@@ -67,7 +66,34 @@ class LookAhead:
         self.state = np.zeros(lib.fs_planner_state_size(), dtype=np.float32)
         self.moves, self.values = np.zeros(300, np.int32), np.zeros(300, np.float32)
         self.info = np.zeros(4, np.float32)  # [ways of playing on that were finished, milliseconds, plan, lines]
+        self.watched = np.zeros(4, np.float32)  # [the brain off by, the person off by, guesses checked, a person?]
         self.thoughts = 0
+
+    @staticmethod
+    def _library(path):
+        lib = ctypes.CDLL(path)
+        handle, number, real, text = ctypes.c_void_p, ctypes.c_int, ctypes.c_float, ctypes.c_wchar_p
+        lib.fs_last_error.restype = ctypes.c_char_p
+        lib.fs_planner_create.restype = handle
+        lib.fs_planner_destroy.restype = None
+        for name, takes in (
+                ("init", [text]),
+                ("planner_create", [text, text, real, real, number, ctypes.c_uint64]),
+                ("planner_destroy", [handle]),
+                ("planner_small", [handle, text]),
+                ("planner_rival", [handle, text, _I, number]),
+                ("planner_helper", [handle, text, text, number, number]),
+                ("planner_danger", [handle, real, real, real, _I, number, number]),
+                ("planner_put", [handle, _F]),
+                ("planner_pushed", [handle, number, number]),
+                ("planner_ahead", [handle, number]),
+                ("planner_plan", [handle, number, _F, number, ctypes.c_uint64, _I, _F, _F]),
+                ("planner_ponder", [handle, number, number, number, _F, ctypes.c_uint64, _F]),
+                ("planner_stop", [handle, number]),
+                ("planner_watch", [handle, number, ctypes.c_double, _F]),
+                ("planner_forget", [handle])):
+            getattr(lib, "fs_" + name).argtypes = takes
+        return lib
 
     def _check(self, result):
         if result != 0:
@@ -75,8 +101,8 @@ class LookAhead:
 
     @staticmethod
     def _numbers(s):
-        return np.array([s["tries"], s["rolled"], s["keep"], s["own"], s["deep"], s["often"], s["steps"], s["views"], s["temperature"],
-                         s["budget_ms"], s.get("sift", 0), s.get("grow", 0)], dtype=np.float32)
+        return np.array([s[k] for k in ("tries", "rolled", "keep", "own", "deep", "often", "steps", "views", "temperature",
+                                        "budget_ms", "sift", "wild", "looks", "gap")], dtype=np.float32)
 
     def _helper(self):
         while True:
@@ -84,16 +110,17 @@ class LookAhead:
             self._wake.clear()
             if self._job is None:
                 return
-            team, move, seed = self._job
-            self._lib.fs_planner_ponder(self._handle, team, move, self._early, seed, self.prepared)
+            team, move, middle, seed = self._job
+            self._lib.fs_planner_ponder(self._handle, team, move, middle, self._early, seed, self.prepared)
             self._idle.set()
 
-    def prepare(self, team, move):
-        """Start looking for plans for the decision after this one, in the background. Any other call here ends it."""
+    def prepare(self, team, move, middle):
+        """Start looking for plans for the next decision, in the background. Any other call here ends it. middle: that
+        decision comes halfway through "move"; otherwise "move" is in its second half and another one comes after it."""
         if self._early is None:
             return
         self._settle()
-        self._job = (int(team), int(move), self.thoughts + 1_000_000_007)
+        self._job = (int(team), int(move), int(middle), self.thoughts + 1_000_000_007)
         self._idle.clear()
         self._wake.set()
 
@@ -103,33 +130,38 @@ class LookAhead:
             self._idle.wait()
             self._lib.fs_planner_stop(self._handle, 0)
 
-    def put(self, state=None):
+    def put(self, pushed=(-1, -1)):
+        """The match is now as "state" says. pushed: how many ticks ago a hit of the blue / orange car gave the ball its
+        extra push (Pushes); below 0: not lately."""
         self._settle()
-        state = self.state if state is None else state
-        self._check(self._lib.fs_planner_put(self._handle, state))
+        self._check(self._lib.fs_planner_put(self._handle, self.state))
         self._check(self._lib.fs_planner_ahead(self._handle, 1))  # (works out what the wheels carry over from tick to tick)
-        self._check(self._lib.fs_planner_put(self._handle, state))
+        self._check(self._lib.fs_planner_put(self._handle, self.state))
+        if max(pushed) >= 0:
+            self._check(self._lib.fs_planner_pushed(self._handle, int(pushed[0]), int(pushed[1])))
 
     def play_on(self, ticks):
         """Play the situation on for some 1/120 s ticks with the buttons both cars are holding."""
         self._check(self._lib.fs_planner_ahead(self._handle, int(ticks)))
 
-    def view(self, team):
-        obs = np.zeros(98, np.float32)
-        self._check(self._lib.fs_planner_view(self._handle, int(team), obs))
-        return obs
-
-    def think(self, team):
-        """The move (0-89) to make in the situation now, for the blue (0) or orange (1) car."""
+    def think(self, team, holding=None):
+        """The move (0-89) to make in the situation now, for the blue (0) or orange (1) car. holding: the move it is
+        halfway through, if this is not the beginning of a new one."""
         self._settle()
         self.thoughts += 1
-        move = self._lib.fs_planner_plan2(self._handle, int(team), self._now, self.thoughts, self.moves, self.values, self.info)
+        move = self._lib.fs_planner_plan(self._handle, int(team), self._now, -1 if holding is None else int(holding),
+                                         self.thoughts, self.moves, self.values, self.info)
         if move < 0:
             raise RuntimeError(self._lib.fs_last_error().decode(errors="replace"))
         return move
 
+    def watch(self, team, tick):
+        """See which has been foreseeing the other car better, the brain or the idea of a person: once per whole move,
+        right after think. tick: when that move starts."""
+        self._check(self._lib.fs_planner_watch(self._handle, int(team), float(tick), self.watched))
+
     def forget(self):
-        """The plan it had in mind no longer applies (a new round, or a move was missed)."""
+        """The plans it had in mind no longer apply (a new round, or a move was missed)."""
         self._settle()
         self._lib.fs_planner_forget(self._handle)
 
@@ -184,7 +216,6 @@ class Delay:
     def __init__(self, start=0, most=4):
         self.frames, self.most = int(start), most
         self.seen = collections.deque(maxlen=41)
-        self.total = collections.Counter()
         self.waiting = self.last = None
 
     def pressed(self, frame, buttons):
@@ -205,6 +236,49 @@ class Delay:
         elif np.abs(reported - self.waiting[1]).max() <= 0.02:
             self.waiting = None
             self.seen.append(late)
-            self.total[late] += 1
             if len(self.seen) >= 9:
                 self.frames = int(min(self.most, np.median(self.seen)))
+
+
+class Pushes:
+    """When a hit last gave the ball its extra push. The game never gives it in two ticks running, and a thought that
+    begins in the middle of a hit has to know, or its imagined ball is pushed twice. No packet says so. It was now if a
+    car has touched the ball and the ball's speed jumped, or, in case the game reports a touch late, if it jumped
+    straight away from a car right beside it."""
+
+    def __init__(self):
+        self.frame, self.speed, self.touch, self.last = None, None, {}, [-9, -9]
+
+    def note(self, packet):
+        frame = packet.match_info.frame_num
+        if frame == self.frame or not packet.balls:
+            return
+        if self.frame is not None and frame < self.frame:  # (a new match: the count begins again)
+            self.last = [-9, -9]
+        ball = packet.balls[0].physics
+        speed, ticks = (ball.velocity.x, ball.velocity.y, ball.velocity.z), 0 if self.frame is None else frame - self.frame
+        touched = [False, False]
+        for p in packet.players:
+            when = None if p.latest_touch is None else p.latest_touch.game_seconds
+            touched[p.team] |= when is not None and self.touch.get(p.player_id, when) != when
+            self.touch[p.player_id] = when
+        if 0 < ticks < 60:
+            jump = (speed[0] - self.speed[0], speed[1] - self.speed[1], speed[2] - self.speed[2] + 650.0 / 120)
+            size = math.sqrt(jump[0] ** 2 + jump[1] ** 2 + jump[2] ** 2)
+            for p in packet.players:
+                if touched[p.team]:
+                    hit = ticks > 1 or size > 5
+                elif ticks == 1 and size > 20 and not touched[1 - p.team]:
+                    away = (ball.location.x - p.physics.location.x, ball.location.y - p.physics.location.y,
+                            ball.location.z - p.physics.location.z)
+                    far = math.sqrt(away[0] ** 2 + away[1] ** 2 + away[2] ** 2)
+                    hit = far < 210 and jump[0] * away[0] + jump[1] * away[1] + jump[2] * away[2] > 0.5 * size * far
+                else:
+                    hit = False
+                if hit and p.demolished_timeout <= 0 and frame > self.last[p.team] + 1:
+                    self.last[p.team] = frame
+        self.frame, self.speed = frame, speed
+
+    def ago(self, frame):
+        """For the blue and the orange car: how many ticks before "frame" it was, or -1 if it was not in the last two."""
+        return [frame - last if 0 <= frame - last <= 1 else -1 for last in self.last]

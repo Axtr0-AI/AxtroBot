@@ -5,7 +5,7 @@ run_command = "..\\runtime\\python.exe -B bot.py"
 agent_id = "homegrown/rl-bot"
 
 [details]
-description = "A 1v1 bot trained from scratch with reinforcement learning. It tries its next moves out in its head before it makes one."
-fun_fact = "It thinks for about a hundredth of a second, 15 times a second."
+description = "A 1v1 bot trained with reinforcement learning. It tries its next moves out in its head before it makes one."
+fun_fact = "It thinks for about a hundredth of a second, 30 times a second."
 language = "Python"
 tags = ["1v1"]

@@ -1,8 +1,9 @@
 """AxtroBot for RLBot v5, offline and LAN games.
 
-It picks new buttons 15 times a second. During the last few frames of each move it tries its next moves out in its own copy
-of the match (look_ahead.py) and takes the one that ends best. If looking ahead is not possible on this PC, or a thought is
-not ready in time, it plays the brain's favourite move instead.
+It picks new buttons 15 times a second, and halfway through every move it thinks once more whether to go on with it. During
+the last few frames before each of these moments it tries its next moves out in its own copy of the match (look_ahead.py)
+and takes the one that ends best. If looking ahead is not possible on this PC, or a thought is not ready in time, it plays
+the brain's favourite move instead.
 """
 import os
 from types import SimpleNamespace
@@ -18,7 +19,7 @@ from rlgym_compat import GameState  # noqa: E402
 
 import config  # noqa: E402
 from env import build_obs_builder  # noqa: E402
-from look_ahead import Delay, LookAhead, buttons, describe  # noqa: E402
+from look_ahead import Delay, LookAhead, Pushes, buttons, describe  # noqa: E402
 from policy import Brain  # noqa: E402
 
 AGENT_ID = "homegrown/rl-bot"  # must match agent_id in bot.toml
@@ -51,14 +52,15 @@ class TrainedBot(Bot):
                                            else cv.SMALL_PAD_RECHARGE_SECONDS))
 
         self.ahead = None
-        self.plan = None  # the next move, once it has been thought about
-        self.delay = Delay()
+        self.move = None  # the move being made, if it was thought about
+        self.plan = self.half_plan = None  # what to do next: when the move is over, and halfway through it
+        self.delay, self.pushes = Delay(), Pushes()
         self.failures, self.slowest = 0, 0.0
-        self.count = {"looked ahead": 0, "favourite": 0}
+        self.count = {"looked ahead": 0, "favourite": 0, "halves": 0, "changed": 0}
         try:
             ahead = LookAhead()
             for _ in range(10):  # (the first thoughts are slow: get them over with before the match)
-                ahead.prepare(0, ahead.think(0))
+                ahead.prepare(0, ahead.think(0), True)
             ahead.forget()
             self.lead = int(ahead.settings["lead_ticks"])
             self.ahead = ahead
@@ -69,9 +71,10 @@ class TrainedBot(Bot):
     def get_output(self, packet: GamePacket) -> ControllerState:
         self.game_state.update(packet)
         self._track(packet)
+        self.pushes.note(packet)
         playing = packet.match_info.match_phase in (MatchPhase.Active, MatchPhase.Kickoff)
         if not self.brain.loaded or not playing or len(packet.balls) == 0:
-            self.last_decision_frame = self.plan = None
+            self.last_decision_frame = self.plan = self.half_plan = self.move = None
             if self.ahead is not None:
                 self.ahead.forget()
             self.controller = ControllerState()
@@ -84,7 +87,7 @@ class TrainedBot(Bot):
                 self.delay.note(frame, buttons(player.last_input))
         since = None if self.last_decision_frame is None else frame - self.last_decision_frame
         if since is None or not 0 <= since < config.TICK_SKIP:
-            plan, self.plan = self.plan, None
+            plan, self.plan, self.half_plan = self.plan, None, None
             self.last_decision_frame = frame
             if plan is not None and since is not None and 0 <= since < config.TICK_SKIP + 4:
                 self.count["looked ahead"] += 1
@@ -94,22 +97,44 @@ class TrainedBot(Bot):
                 if self.ahead is not None:
                     self.ahead.forget()
                 self._decide(packet)
+                self.move = None
             self.delay.pressed(frame, buttons(self.controller))
-        elif self.ahead is not None and self.plan is None and since >= config.TICK_SKIP - self.lead:
-            self.plan = self._think(packet, config.TICK_SKIP - since + self.delay.frames)
+        elif self.ahead is not None:
+            self._between(packet, frame, since)
         return self.controller
 
-    def _think(self, packet: GamePacket, ticks):
-        """The best move for the moment "ticks" frames away (when it will start), or None."""
+    def _between(self, packet: GamePacket, frame, since):
+        """While a move is being made: think about going on with it at its middle, then about the next one."""
+        middle = config.TICK_SKIP // 2
+        if self.move is not None:
+            if since < middle:
+                if self.half_plan is None and since >= middle - self.lead:
+                    self.half_plan = self._think(packet, middle - since + self.delay.frames, frame, self.move)
+                return
+            if self.half_plan is not None:
+                plan, self.half_plan = self.half_plan, None
+                self.count["halves"] += 1
+                if plan != self.move:  # it has changed its mind
+                    self.count["changed"] += 1
+                    self._press(plan)
+                    self.delay.pressed(frame, buttons(self.controller))
+        if self.plan is None and since >= config.TICK_SKIP - self.lead:
+            self.plan = self._think(packet, config.TICK_SKIP - since + self.delay.frames, frame)
+
+    def _think(self, packet: GamePacket, ticks, frame, holding=None):
+        """The best move for the moment "ticks" frames away (when it will start), or None. holding: the move it would
+        be halfway through then."""
         ticks = max(ticks - 1, 0)  # (the game carries out a new move in the very next tick, the simulator one tick after that)
         try:
             self._refresh(packet)
             players = {p.player_id: p for p in packet.players}
             side = describe(self.ahead.state, self.game_state, self.player_id, self.controller, players)
-            self.ahead.put()
+            self.ahead.put(self.pushes.ago(frame))
             self.ahead.play_on(ticks)
-            move = self.ahead.think(side)
-            self.ahead.prepare(side, move)
+            move = self.ahead.think(side, holding)
+            if holding is None:
+                self.ahead.watch(side, frame + ticks)
+            self.ahead.prepare(side, move, holding is None)
             self.slowest = max(self.slowest, float(self.ahead.info[1]))
             return move
         except Exception as error:
@@ -157,6 +182,7 @@ class TrainedBot(Bot):
         self._press(int(self.brain.act(obs)[0]))
 
     def _press(self, move):
+        self.move = move
         action = self.action_table[move]
         self.controller = ControllerState(
             throttle=float(action[0]), steer=float(action[1]), pitch=float(action[2]), yaw=float(action[3]),

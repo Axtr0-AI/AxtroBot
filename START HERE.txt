@@ -1,7 +1,7 @@
 AXTROBOT   /   Windows x64   /   1v1
 
-This is the version of 27 December 2026. Its model has 36,395,506,112
-training steps, the same as the version of 22 December. Before every move
+This is the version of 28 December 2026. Its model has 37,650,934,208
+training steps. Before every move
 it tries plans out in its own copy of the match and picks the one that
 ends best. The ZIP includes Python and the model. Playing does not change
 its weights.

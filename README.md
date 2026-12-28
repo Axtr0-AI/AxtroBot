@@ -1,8 +1,8 @@
 # AxtroBot
 
-AxtroBot is a 1v1 Rocket League bot that learned the game in simulation, over **36,395,506,112 training steps**.
+AxtroBot is a 1v1 Rocket League bot that learned the game in simulation, over **37,650,934,208 training steps**.
 Before every move it also **looks ahead**: it tries out a couple of dozen plans in its own copy of the match and
-picks the one that ends best, 15 times a second.
+picks the one that ends best, 30 times a second.
 
 It plays **offline matches only**, through [RLBot v5](https://github.com/RLBot/launcher/releases/latest).
 It cannot be used in online matches.
@@ -43,18 +43,19 @@ game and play the bot.
 
 ## What's new
 
-**27 December 2026: its copy of the match fits the real game.** The brain is the same as before. Recordings of real
-matches showed four small mistakes in how the bot followed the game, and all four are fixed:
+**28 December 2026: a stronger AxtroBot.**
 
-- **Boost pads.** It read the timers of taken boost pads the wrong way round: a pad that had just been taken looked
-  ready, and one about to come back looked freshly taken.
-- **Timing.** The game carries out a new move 1/120 of a second sooner than the look-ahead had planned for.
-- **Its own car.** Every plan now starts with the right wheel forces.
-- **Landings and flip resets.** After a jump, its plans did not know that landing, or touching the ball with all four
-  wheels, gives the jump back.
+- **It watches for your car.** It now reckons with somebody who drives straight at it to demolish or bump it.
+- **It tries unusual ideas.** Some of its plans are moves it would not think of by itself, and two more brains suggest plans too.
+- **It can change its mind.** It checks its plan again halfway through a move, so it decides 30 times a second instead of 15.
+- **It judges better** which situations end in a goal.
 
-In simulated matches that report everything the way the real game does, it beat the version of 22 December **83-41** in
-40 minutes. That is the bot against an older version of itself, not against people.
+In 10 minutes of simulated play, with settings that imitate a slower PC, it beat the version of 27 December **55-3**.
+That is the bot against an older version of itself, not against people. It has not been tested on many PCs yet.
+
+**27 December 2026: its copy of the match fits the real game.** Four mistakes in how the bot followed the real game were
+fixed: boost pad timers, the timing of its moves, wheel forces, and getting its jump back on landings and flip resets.
+In simulated matches it beat the version of 22 December 83-41 in 40 minutes.
 
 **22 December 2026: look-ahead.**
 
@@ -93,5 +94,7 @@ These were short tests against one opponent. The bot has no verified human rank.
 - [RLGym](https://rlgym.org/), for reading the game the way the bot expects
 - [RocketSim](https://github.com/ZealanL/RocketSim), the simulator the look-ahead thinks in
 - Python 3.12, NumPy and psutil
+- Public replays of high-level 1v1 matches (Kaggle's "High-Level Rocket League Replay Dataset"), which parts of the bot
+  learned from. No replay is included here
 
 AxtroBot is a fan project. It is not affiliated with or endorsed by Psyonix or Epic Games.

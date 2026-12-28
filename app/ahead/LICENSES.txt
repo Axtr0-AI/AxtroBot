@@ -1,4 +1,4 @@
-look_ahead.dll includes RocketSim and Bullet Physics.
+look_ahead.dll includes RocketSim (with small changes) and Bullet Physics.
 
 ==== RocketSim   https://github.com/ZealanL/RocketSim ====
 
