@@ -1,0 +1,11 @@
+# Host only. Add one bot to an existing offline LAN game.
+[rlbot]
+launcher = "NoLaunch"
+
+[match]
+existing_match_behavior = "ContinueAndSpawn"
+
+[[cars]]
+team = 1
+type = "rlbot"
+config_file = "bot.toml"

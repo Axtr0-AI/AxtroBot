@@ -1,0 +1,11 @@
+[settings]
+name = "AxtroBot Freestyle"
+loadout_file = "loadout.toml"
+run_command = "..\\runtime\\python.exe -B bot.py"
+agent_id = "homegrown/rl-bot-freestyle"
+
+[details]
+description = "AxtroBot that would rather score with a trick than the safe way: flip resets, air dribbles, double taps."
+fun_fact = "To this one a plain goal is hardly worth scoring."
+language = "Python"
+tags = ["1v1"]

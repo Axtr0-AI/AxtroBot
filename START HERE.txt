@@ -6,6 +6,11 @@ it tries plans out in its own copy of the match and picks the one that
 ends best. The ZIP includes Python and the model. Playing does not change
 its weights.
 
+There are two bots in here. AxtroBot plays to win. AxtroBot Freestyle would
+rather score with a trick. For that one, use Play AxtroBot Freestyle.bat
+wherever this page says Play AxtroBot.bat, and the folder app_freestyle
+wherever it says app.
+
 GET READY ON THE PC RUNNING THE BOT
 
 1. Extract the entire ZIP to a short path, for example C:\Games\AxtroBot.

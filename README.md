@@ -4,8 +4,10 @@ AxtroBot is a 1v1 Rocket League bot that learned the game in simulation, over **
 Before every move it also **looks ahead**: it tries out a couple of dozen plans in its own copy of the match and
 picks the one that ends best, 30 times a second.
 
-It plays **offline matches only**, through [RLBot v5](https://github.com/RLBot/launcher/releases/latest).
-It cannot be used in online matches.
+There are two bots in the download. **AxtroBot** plays to win. **AxtroBot Freestyle** would rather score with a trick.
+
+They play **offline matches only**, through [RLBot v5](https://github.com/RLBot/launcher/releases/latest).
+They cannot be used in online matches.
 
 ## Download
 
@@ -41,7 +43,15 @@ Windows may ask you to confirm before it runs the file, because it came from the
 `START HERE.txt` has more detail, including how to host a LAN match so a friend can join your
 game and play the bot.
 
+## AxtroBot Freestyle
+
+Double-click **Play AxtroBot Freestyle.bat** instead and do the rest the same way. This one goes for air dribbles, double
+taps and flip resets instead of the safe goal. It has its own model, trained for **51,100,529,600 steps**, and looks ahead
+like the regular one. The regular AxtroBot is the better of the two at winning.
+
 ## What's new
+
+**28 December 2026: AxtroBot Freestyle.** A second bot that would rather score with a trick. See above.
 
 **28 December 2026: a stronger AxtroBot.**
 
@@ -82,8 +92,10 @@ These were short tests against one opponent. The bot has no verified human rank.
 
 | Item | What it is |
 |---|---|
-| `Play AxtroBot.bat` | The file you double-click. |
-| `app` | The playing code, trained model, look-ahead and match settings. |
+| `Play AxtroBot.bat` | The file you double-click to play AxtroBot. |
+| `Play AxtroBot Freestyle.bat` | The same for AxtroBot Freestyle. |
+| `app` | AxtroBot: the playing code, trained model, look-ahead and match settings. |
+| `app_freestyle` | The same for AxtroBot Freestyle. |
 | `runtime` | A copy of Python 3.12 and the libraries the bot uses, so nothing has to be installed. |
 | `START HERE.txt` | Longer instructions, including LAN play. |
 | `Third-party notices.txt` | The licences of the bundled open-source software. |
@@ -94,7 +106,7 @@ These were short tests against one opponent. The bot has no verified human rank.
 - [RLGym](https://rlgym.org/), for reading the game the way the bot expects
 - [RocketSim](https://github.com/ZealanL/RocketSim), the simulator the look-ahead thinks in
 - Python 3.12, NumPy and psutil
-- Public replays of high-level 1v1 matches (Kaggle's "High-Level Rocket League Replay Dataset"), which parts of the bot
+- Public replays of high-level 1v1 matches (Kaggle's "High-Level Rocket League Replay Dataset"), which parts of the bots
   learned from. No replay is included here
 
 AxtroBot is a fan project. It is not affiliated with or endorsed by Psyonix or Epic Games.

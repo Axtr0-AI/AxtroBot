@@ -1,0 +1,11 @@
+# The bot trained in an Octane (car_id 23), so keep the car body an Octane-hitbox car.
+
+[blue_loadout]
+team_color_id = 29
+custom_color_id = 0
+car_id = 23
+
+[orange_loadout]
+team_color_id = 33
+custom_color_id = 0
+car_id = 23

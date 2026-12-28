@@ -1,0 +1,35 @@
+{
+ "scale": 12.472170374144367,
+ "gamma": 0.995,
+ "tries": 8,
+ "steps": 8,
+ "views": 5,
+ "temperature": 1.0,
+ "budget_ms": 14.0,
+ "lead_ticks": 3,
+ "rolled": 8,
+ "own": 1.0,
+ "deep": 8,
+ "often": 0.5,
+ "keep": 6,
+ "sift": 0,
+ "grow": 0,
+ "ahead_of_time": {
+  "rolled": 40,
+  "keep": 8,
+  "views": 5,
+  "budget_ms": 60.0
+ },
+ "halves": 2,
+ "threads": 0,
+ "other_car": {
+  "brain": "other_car.bin",
+  "ways": [
+   0,
+   1,
+   1,
+   0,
+   1
+  ]
+ }
+}
