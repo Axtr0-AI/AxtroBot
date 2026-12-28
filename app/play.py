@@ -59,7 +59,8 @@ def validate():
         return "  Look-ahead: OFF on this PC. The bot still plays, but weaker."
     if player.failures or player.count["looked ahead"]!=2 or player.count["halves"]!=1:
         raise RuntimeError("The look-ahead failed its check.")
-    speed = "full speed" if player.ahead.small else "on (fewer lines per move on this processor)"
+    speed = ("light. This PC is slow for it at the moment, so it tries fewer plans" if player.ahead.light
+             else "full speed" if player.ahead.small else "on (fewer lines per move on this processor)")
     player.retire()
     return f"  Look-ahead: {speed}."
 

@@ -22,6 +22,7 @@ FOLDER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ahead")
 _F = np.ctypeslib.ndpointer(dtype=np.float32, flags="C_CONTIGUOUS")
 _I = np.ctypeslib.ndpointer(dtype=np.int32, flags="C_CONTIGUOUS")
 PADS, CAR = 34, 58
+TOO_LONG = 8.0  # ms over its time: the answer is due 25 ms after a thought begins
 
 
 def _processor_is_new_enough():
@@ -48,16 +49,14 @@ class LookAhead:
             other = s["other_car"]
             ways = np.array(other["ways"], np.int32)
             self._check(lib.fs_planner_rival(self._handle, os.path.join(folder, other["brain"]), ways, len(ways)))
-        # While the other car could be on top of this one within so many seconds, it may be coming for the CAR (way -3).
-        danger = s["danger"]
-        ways = np.array([w if self.small or w < 1 else 0 for w in danger["ways"]], np.int32)
-        self._check(lib.fs_planner_danger(self._handle, danger["seconds"], danger["straight"], danger["speed"], ways,
-                                          len(ways), danger["wild"]))
+        self._danger()
         for brain in s["helpers"]:  # brains that have practised other things: a few plans are played on as they like
             self._check(lib.fs_planner_helper(self._handle, os.path.join(folder, brain["brain"]),
                                               os.path.join(folder, brain["small"]), brain["one_side"], brain["plans"]))
         self._now = self._numbers(s)
         self._early = self._numbers({**s, **s["ahead_of_time"]}) if s.get("ahead_of_time") else None
+        self.light = False  # fewer plans, for a PC that does not get through all of them in time (lighten)
+        self._long = collections.deque(maxlen=150)  # which of the last thoughts took too long (about 5 seconds)
         self._job, self._idle, self._wake = None, threading.Event(), threading.Event()
         self._idle.set()
         self.prepared = np.zeros(4, np.float32)
@@ -99,6 +98,13 @@ class LookAhead:
         if result != 0:
             raise RuntimeError(self._lib.fs_last_error().decode(errors="replace"))
 
+    def _danger(self):
+        """While the other car could be on top of this one within so many seconds, it may be coming for the CAR (way -3)."""
+        danger = self.settings["danger"]
+        ways = np.array([w if self.small or w < 1 else 0 for w in danger["ways"]], np.int32)
+        self._check(self._lib.fs_planner_danger(self._handle, danger["seconds"], danger["straight"], danger["speed"], ways,
+                                                len(ways), danger["wild"]))
+
     @staticmethod
     def _numbers(s):
         return np.array([s[k] for k in ("tries", "rolled", "keep", "own", "deep", "often", "steps", "views", "temperature",
@@ -111,7 +117,10 @@ class LookAhead:
             if self._job is None:
                 return
             team, move, middle, seed = self._job
-            self._lib.fs_planner_ponder(self._handle, team, move, middle, self._early, seed, self.prepared)
+            try:
+                self._lib.fs_planner_ponder(self._handle, team, move, middle, self._early, seed, self.prepared)
+            except Exception:  # (no more thinking ahead of time, but nobody may wait for a thread that is gone)
+                self._early = None
             self._idle.set()
 
     def prepare(self, team, move, middle):
@@ -153,7 +162,28 @@ class LookAhead:
                                          self.thoughts, self.moves, self.values, self.info)
         if move < 0:
             raise RuntimeError(self._lib.fs_last_error().decode(errors="replace"))
+        self._long.append(self.info[1] > self.settings["budget_ms"] + TOO_LONG)
         return move
+
+    def too_slow(self):
+        """More than a quarter of the last thoughts took too long. Every plan is always tried once, however long that takes."""
+        return len(self._long) == self._long.maxlen and sum(self._long) * 4 > len(self._long)
+
+    def lighten(self):
+        """From now on with fewer plans ("light" in settings.json): on a slow PC a few that are ready in time are worth much
+        more than many that are not."""
+        if self.light or not self.settings.get("light"):
+            return
+        self._settle()
+        s = self.settings
+        s = self.settings = {**s, **{k: {**s[k], **v} if isinstance(v, dict) and s.get(k) else v for k, v in s["light"].items()
+                                     if s.get(k) is not None}}
+        self._now = self._numbers(s)
+        if self._early is not None:
+            self._early = self._numbers({**s, **s["ahead_of_time"]})
+        self._danger()
+        self.forget()
+        self.light = True
 
     def watch(self, team, tick):
         """See which has been foreseeing the other car better, the brain or the idea of a person: once per whole move,
@@ -183,7 +213,7 @@ def describe(state, game, me_id, holding, players):
     until respawn); holding: the buttons our own car holds; players: RLBot's PlayerInfo by player id.
     Returns our car's side (0 blue, 1 orange)."""
     me = game.cars[me_id]
-    others = [(k, c) for k, c in game.cars.items() if c.team_num != me.team_num]
+    others = [(k, c) for k, c in game.cars.items() if c.team_num == 1 - me.team_num]
     if not others:
         raise RuntimeError("no other car")
     other_id, other = min(others, key=lambda kc: float(np.linalg.norm(kc[1].physics.position - me.physics.position)))
@@ -217,6 +247,7 @@ class Delay:
         self.frames, self.most = int(start), most
         self.seen = collections.deque(maxlen=41)
         self.waiting = self.last = None
+        self.before = 0  # the packet before this one
 
     def pressed(self, frame, buttons):
         """New buttons were sent, as the answer to the packet of this frame."""
@@ -226,11 +257,13 @@ class Delay:
         self.last = buttons
 
     def note(self, frame, reported):
-        """What the game says our buttons were in the frame before this packet."""
+        """What the game says our buttons were in the frame before this packet. In the packet before it they were not there
+        yet: below 120 FPS there are several frames in between, and the game takes new buttons at the first of them."""
+        before, self.before = self.before, frame
         if self.waiting is None:
             return
         reported = np.array(reported, dtype=np.float32)
-        late = frame - self.waiting[0] - 1
+        late = max(before, self.waiting[0]) - self.waiting[0] if frame > self.waiting[0] else -1
         if late < 0 or late > 7:
             self.waiting = None
         elif np.abs(reported - self.waiting[1]).max() <= 0.02:
@@ -258,14 +291,15 @@ class Pushes:
         ball = packet.balls[0].physics
         speed, ticks = (ball.velocity.x, ball.velocity.y, ball.velocity.z), 0 if self.frame is None else frame - self.frame
         touched = [False, False]
-        for p in packet.players:
+        players = [p for p in packet.players if p.team in (0, 1)]  # (nobody who only watches)
+        for p in players:
             when = None if p.latest_touch is None else p.latest_touch.game_seconds
             touched[p.team] |= when is not None and self.touch.get(p.player_id, when) != when
             self.touch[p.player_id] = when
         if 0 < ticks < 60:
             jump = (speed[0] - self.speed[0], speed[1] - self.speed[1], speed[2] - self.speed[2] + 650.0 / 120)
             size = math.sqrt(jump[0] ** 2 + jump[1] ** 2 + jump[2] ** 2)
-            for p in packet.players:
+            for p in players:
                 if touched[p.team]:
                     hit = ticks > 1 or size > 5
                 elif ticks == 1 and size > 20 and not touched[1 - p.team]:

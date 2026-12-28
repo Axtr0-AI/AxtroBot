@@ -5,6 +5,7 @@ the last few frames before each of these moments it tries its next moves out in 
 and takes the one that ends best. If looking ahead is not possible on this PC, or a thought is not ready in time, it plays
 the brain's favourite move instead.
 """
+import collections
 import os
 from types import SimpleNamespace
 os.environ["OPENBLAS_NUM_THREADS"] = "1"
@@ -37,6 +38,7 @@ class TrainedBot(Bot):
         self.controller = ControllerState()
         self.last_decision_frame = None
         self.last_frame = None
+        self.steps = collections.deque([1] * 5, maxlen=5)  # frames from one packet to the next
         self.air_time = {}
 
         # Boost pads: the game lists them in a different order than training did. Its timer counts the seconds UNTIL a pad is
@@ -59,19 +61,27 @@ class TrainedBot(Bot):
         self.count = {"looked ahead": 0, "favourite": 0, "halves": 0, "changed": 0}
         try:
             ahead = LookAhead()
-            for _ in range(10):  # (the first thoughts are slow: get them over with before the match)
+            enough, took = ahead.settings["budget_ms"] + 2, []
+            while len(took) < 10 or min(took) > enough and len(took) < 30:  # (the first thoughts are slow: get them over with)
                 ahead.prepare(0, ahead.think(0), True)
+                took.append(float(ahead.info[1]))
             ahead.forget()
+            if min(took) > enough:  # even the quickest took too long, so it is the PC and not something else running
+                ahead.lighten()
             self.lead = int(ahead.settings["lead_ticks"])
             self.ahead = ahead
-            self.logger.info("Looking ahead%s", "" if ahead.small else " (without AVX-512: fewer lines per move)")
+            self.logger.info("Looking ahead%s%s", "" if ahead.small else " (without AVX-512: fewer lines per move)",
+                             ", with fewer plans because this PC is slow" if ahead.light else "")
         except Exception as error:
             self.logger.warning("Cannot look ahead on this PC (%s): playing the brain's favourite moves.", error)
 
     def get_output(self, packet: GamePacket) -> ControllerState:
         self.game_state.update(packet)
         self._track(packet)
-        self.pushes.note(packet)
+        try:
+            self.pushes.note(packet)
+        except Exception:  # (only a help for the look-ahead: it must never stop the bot)
+            self.pushes = Pushes()
         playing = packet.match_info.match_phase in (MatchPhase.Active, MatchPhase.Kickoff)
         if not self.brain.loaded or not playing or len(packet.balls) == 0:
             self.last_decision_frame = self.plan = self.half_plan = self.move = None
@@ -106,9 +116,10 @@ class TrainedBot(Bot):
     def _between(self, packet: GamePacket, frame, since):
         """While a move is being made: think about going on with it at its middle, then about the next one."""
         middle = config.TICK_SKIP // 2
+        lead = max(self.lead, min(sorted(self.steps)[2], middle))  # (at 30 FPS no packet falls into the last three frames)
         if self.move is not None:
             if since < middle:
-                if self.half_plan is None and since >= middle - self.lead:
+                if self.half_plan is None and since >= middle - lead:
                     self.half_plan = self._think(packet, middle - since + self.delay.frames, frame, self.move)
                 return
             if self.half_plan is not None:
@@ -118,7 +129,7 @@ class TrainedBot(Bot):
                     self.count["changed"] += 1
                     self._press(plan)
                     self.delay.pressed(frame, buttons(self.controller))
-        if self.plan is None and since >= config.TICK_SKIP - self.lead:
+        if self.plan is None and since >= config.TICK_SKIP - lead:
             self.plan = self._think(packet, config.TICK_SKIP - since + self.delay.frames, frame)
 
     def _think(self, packet: GamePacket, ticks, frame, holding=None):
@@ -136,6 +147,9 @@ class TrainedBot(Bot):
                 self.ahead.watch(side, frame + ticks)
             self.ahead.prepare(side, move, holding is None)
             self.slowest = max(self.slowest, float(self.ahead.info[1]))
+            if not self.ahead.light and self.ahead.too_slow():  # (the game needs the processor too)
+                self.ahead.lighten()
+                self.logger.info("Its thoughts were often ready too late: from now on it tries fewer plans.")
             return move
         except Exception as error:
             self.failures += 1
@@ -158,6 +172,8 @@ class TrainedBot(Bot):
         frame = packet.match_info.frame_num
         elapsed = 0 if self.last_frame is None else max(frame - self.last_frame, 0)
         self.last_frame = frame
+        if 0 < elapsed < 60:
+            self.steps.append(elapsed)
         for player_id, car in self.game_state.cars.items():
             if car.boost_amount <= 0:
                 car.boost_active_time = 0.0
@@ -210,7 +226,7 @@ class TrainedBot(Bot):
         """The bot trained 1v1, so show it only itself and the nearest opponent."""
         state = self.game_state
         cars = {self.player_id: me}
-        opponents = [car for car in state.cars.values() if car.team_num != me.team_num]
+        opponents = [car for car in state.cars.values() if car.team_num == 1 - me.team_num]
         if opponents:
             cars["opponent"] = min(
                 opponents, key=lambda car: float(np.linalg.norm(car.physics.position - me.physics.position)))

@@ -1,10 +1,9 @@
 AXTROBOT   /   Windows x64   /   1v1
 
 This is the version of 28 December 2026. Its model has 37,650,934,208
-training steps. Before every move
-it tries plans out in its own copy of the match and picks the one that
-ends best. The ZIP includes Python and the model. Playing does not change
-its weights.
+training steps. Before every move it tries plans out in its own copy of
+the match and picks the one that ends best. The ZIP includes Python and
+the model. Playing does not change its weights.
 
 There are two bots in here. AxtroBot plays to win. AxtroBot Freestyle would
 rather score with a trick. For that one, use Play AxtroBot Freestyle.bat
@@ -61,7 +60,10 @@ model. They do not need your training setup or a training GPU. Aim for a
 steady 120 FPS if possible. Close demanding programs if frames drop.
 
 The look-ahead uses several processor cores. The launcher prints a line that
-starts with "Look-ahead:" and tells you how well it runs on your PC.
+starts with "Look-ahead:" and tells you how well it runs on your PC. "Full
+speed" is best. "Light" means the PC was slow for it at that moment, so the
+bot tries fewer plans. Close other heavy programs and start it again. It
+also changes to light by itself during a match if its thoughts come too late.
 
 CHECKS
 
